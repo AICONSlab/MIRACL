@@ -48,7 +48,9 @@ from cucim.skimage.morphology import medial_axis, dilation
 from cucim.skimage.feature import peak_local_max
 import time
 from skimage import measure
-from miracl.api.utils import str2bool
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent))
+from miracl.api.utils import parser_true_or_false
 
 # -------------------------------------------------------
 # create parser
@@ -136,7 +138,7 @@ my_parser.add_argument(
     help="whether to dilate distance transform",
     required=False,
     default=True,
-    type=str2bool,
+    type=parser_true_or_false,
 )
 my_parser.add_argument(
     "-r",
@@ -202,10 +204,13 @@ def filter_objects_gpu(
 
     # Calculate the elongation ratio (λ1 / λ2), and include a difference term for more robust elongation
     props_df["elongation"] = props_df.apply(
-        lambda row: row["inertia_tensor_eigvals-0"] / row["inertia_tensor_eigvals-1"]
-        if row["inertia_tensor_eigvals-1"] > 0
-        and abs(row["inertia_tensor_eigvals-0"] - row["inertia_tensor_eigvals-1"]) > 0.5
-        else np.inf,
+        lambda row: (
+            row["inertia_tensor_eigvals-0"] / row["inertia_tensor_eigvals-1"]
+            if row["inertia_tensor_eigvals-1"] > 0
+            and abs(row["inertia_tensor_eigvals-0"] - row["inertia_tensor_eigvals-1"])
+            > 0.5
+            else np.inf
+        ),
         axis=1,
     )
 
@@ -213,10 +218,13 @@ def filter_objects_gpu(
 
     # Calculate elongation ratio
     props_df["elongation"] = props_df.apply(
-        lambda row: row["inertia_tensor_eigvals-0"] / row["inertia_tensor_eigvals-1"]
-        if row["inertia_tensor_eigvals-1"] > 0
-        and abs(row["inertia_tensor_eigvals-0"] - row["inertia_tensor_eigvals-1"]) > 0.5
-        else np.inf,
+        lambda row: (
+            row["inertia_tensor_eigvals-0"] / row["inertia_tensor_eigvals-1"]
+            if row["inertia_tensor_eigvals-1"] > 0
+            and abs(row["inertia_tensor_eigvals-0"] - row["inertia_tensor_eigvals-1"])
+            > 0.5
+            else np.inf
+        ),
         axis=1,
     )
 
@@ -364,7 +372,7 @@ def aa_skeletonize(
         combined_distance_ridge = np.zeros_like(combined_distance, dtype=bool)
         local_maxima = peak_local_max(
             cp.asarray(combined_distance),
-            footprint=np.ones((1, 5)),
+            footprint=cp.ones((1, 5)),
             exclude_border=True,
             threshold_rel=0.05,
         )
@@ -493,7 +501,7 @@ def main():
     ncpus = int(cpu_load * cpus)
 
     # run the parallelized function
-    with parallel_config(backend="threading", n_jobs=ncpus):
+    with parallel_config(backend="loky", n_jobs=ncpus):
         Parallel()(
             delayed(aa_skeletonize)(
                 idx,
