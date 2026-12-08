@@ -44,9 +44,9 @@ _meta:
       - Tractography
   docs_url: "https://miracl.readthedocs.io/en/latest/tutorials/workflows/mapl3_flow/mapl3_flow.html"
   examples:
-    - cmd: "miracl flow mapl3 -mwfc_ratf /data/raw_autoflor_tiffs -mwfc_rstf /data/raw_signal_tiffs -mwfc_cof /results"
+    - cmd: "miracl flow mapl3 --autoflor_tiff_folder /data/raw_autoflor_tiffs --signal_tiff_folder /data/raw_signal_tiffs --results_folder /results"
       help: "Basic MAPL3 run with just the required flags"
-    - cmd: "miracl flow mapl3 -mwfc_ratf /data/raw_autoflor_tiffs -mwfc_rstf /data/raw_signal_tiffs -mwfc_cof /results -mctn_d 15 -mrca_o LPI"
+    - cmd: "miracl flow mapl3 --autoflor_tiff_folder /data/raw_autoflor_tiffs --signal_tiff_folder /data/raw_signal_tiffs --results_folder /results -mctn_d 15 -mrca_o LPI"
       help: "Using a custom downsample factor for conversion and a different orientation for registration"
   experimental: false
   deprecated: false
