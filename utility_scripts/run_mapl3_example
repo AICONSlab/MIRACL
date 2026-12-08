@@ -8,9 +8,9 @@ MAPL3_CMD=(
 "miracl"
 "flow"
 "mapl3"
-"--mwfc_raw_autoflor_tiff_folder" "mapl3_sample_dataset/Ex_647_Em_680_stitched"
-"--mwfc_raw_signal_tiff_folder" "mapl3_sample_dataset/Ex_488_Em_525_stitched"
-"--mwfc_results_folder" "mapl3/example_workflow"
+"--autoflor_tiff_folder" "mapl3_sample_dataset/Ex_647_Em_680_stitched"
+"--signal_tiff_folder" "mapl3_sample_dataset/Ex_488_Em_525_stitched"
+"--results_folder" "mapl3/example_workflow"
 "-mctn_ch" "signal"
 "-mctn_vx" "1.8"
 "-mctn_vz" "3"
@@ -25,22 +25,7 @@ MAPL3_CMD=(
 "--mpp_intensity_threshold" "1"
 "--mpp_tissue_percentage_threshold" "20"
 "--mi_gpu_index" "all"
-"--mi_save_prob_map" "True"
-"--skip_conversion" "False"
-"--skip_registration" "False"
-"--skip_generate_patch" "False"
-"--skip_preprocessing_parallel" "False"
-"--skip_inference" "False"
-"--skip_patch_stacking" "False"
-"--skip_data_normalization" "False"
-"--skip_skeletonization" "False"
-"--skip_voxelized_skeletonization" "False"
-"--skip_voxelized_normalization" "False"
-"--skip_warped_voxelized_normalization" "False"
-"--skip_warped_voxelized_skeletonization" "False"
-"--skip_feat_extract_skeletonization" "False"
-"--skip_feat_extract_normalization" "False"
-"--skip_plot_warped_data" "False"
+"--mi_save_prob_map_flag" "True"
 )
 
 print_mapl3_cmd() {
@@ -206,8 +191,8 @@ check_miracl_cmd() {
 
 run_mapl3_workflow() {
     # Make a copy of MAPL3_CMD
-    # local cmd=("${MAPL3_CMD[@]}")
-    local exec_cmd=(python /code/miracl/system/registry/run_mapl3_workflow.py "${MAPL3_CMD[@]:3}")
+    local exec_cmd=("${MAPL3_CMD[@]}")
+    # local exec_cmd=(python /code/miracl/system/registry/run_mapl3_workflow.py "${MAPL3_CMD[@]:3}")
 
     echo ""
     echo "-----------------------------------------------------------------"
