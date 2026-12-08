@@ -164,6 +164,10 @@ def run_ace(parser, args):
         miracl_workflow_ace_interface.main(args)
 
 
+def run_mapl3(parser, args):
+    parser.error("MAPL3 is dispatched by miracl/cli.py; see `miracl flow mapl3 -h`")
+
+
 # def run_mapl3_workflow_cli(parser, args):
 #     sys.argv = sys.argv[2:]
 #     run_mapl3_workflow.main()
@@ -321,6 +325,15 @@ def get_parser():
     #
     # parser_mapl3_workflow.set_defaults(func=run_mapl3_workflow_cli)
     #
+    # MAPL3 help listing only. This is only for the review and will be deleted
+    # once the MIRACL V1 workflow gets retired.
+    parser_mapl3 = subparsers.add_parser(
+        "mapl3",
+        add_help=False,
+        help="Mapping axonal projectsion in light-sheet fluorescence microscopy in 3D (MAPL3)",
+    )
+    parser_mapl3.set_defaults(func=run_mapl3)
+
     return parser
 
 
