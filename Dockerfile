@@ -182,6 +182,7 @@ RUN rm -rf /venvs/ace-env || true && \
     "tifffile==2023.12.9" \
     "torch==2.4.0" \
     "monai==1.2.0" \
+    "einops==0.6.1" \
     "tqdm==4.67.3" \
     "nibabel==5.4.2" \
     "nilearn==0.13.1" \

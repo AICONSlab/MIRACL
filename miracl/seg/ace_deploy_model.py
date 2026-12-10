@@ -644,16 +644,14 @@ def deploy_functions(
     # -------------------------------------------------------
     print("preparing dataset!")
 
-    images_val = []
-
-    with os.scandir(input_path) as entries:
-        for entry in entries:
-            if entry.is_file() and entry.name.lower().endswith((".tif", ".tiff")):
-                images_val.append(entry.name)
-
     # load in percentage_brain_patch.json
     with open(os.path.join(input_path, "percentage_brain_patch.json")) as f:
         percentage_brain_patch = json.load(f)
+
+    # use the patches listed in the json rather than scanning the folder, since
+    # model outputs (out_*, MC_*, uncertainty_*) are saved in the same folder
+    # and would otherwise be picked up on a rerun into the same output dir
+    images_val = list(percentage_brain_patch.keys())
 
     # filter through images val based on percentage threshold
     images_val_non_empty = [
