@@ -1,21 +1,26 @@
 {
     "name": "Claude Code Sandbox for AICONS Lab",
-    "image": "claude-img:latest",
-    "remoteUser": "root",
-    "mounts": [
-        "source=claude-vscode-config,target=/root/.claude,type=volume",
-        "source=/data1/projects/sgablecook/ACE/debug,target=/data,type=bind"
+    "build": {
+        "dockerfile": "/home/sgablecook/docker/claude/Dockerfile",
+	"args": {
+	   "USER_UID": "1020",
+	   "USER_GID": "1002"
+	}
+    },
+    "updateRemoteUserUID": false,
+    "runArgs": [
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true"
     ],
-    "postCreateCommand": "claude --version",
-    "customizations": {
-        "vscode": {
-            "settings": {
-                "terminal.integrated.defaultProfile.linux": "bash"
-            },
-            "extensions": [
-                "ms-python.python",
-                "ms-python.debugpy"
-            ]
-        }
-    }
+    "remoteUser": "vscode",
+    "containerEnv": {
+        "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+    },
+    "remoteEnv": {
+        "SSH_AUTH_SOCK": ""
+    },
+    "mounts": [
+        "source=claude-config-sgablecook,target=/home/vscode/.claude,type=volume"
+    ],
+    "postCreateCommand": "claude --version"
 }
