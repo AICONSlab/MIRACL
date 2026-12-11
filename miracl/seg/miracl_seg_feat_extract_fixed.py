@@ -222,7 +222,6 @@ def computearea(seg, lbls, l):
         stdarea = np.nanstd(areas)
         maxarea = np.nanmax(areas)
         cellnum = len(areas)
-        print(f'cellnum = {cellnum}')
         celldens = (float(cellnum) / numvox) * 1e3  # assuming 1um res
     else:
         avgarea = 0
