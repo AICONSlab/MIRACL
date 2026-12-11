@@ -291,8 +291,6 @@ def main(args):
 
     print("Computing Feature extraction...")
 
-    # computearea(seg, reslbls, 1)
-
     [allareas, allstdareas, allmaxareas, allnums, alldens] = runalllblspar(seg, reslbls, ncpus, alllbls)
 
     print('\n Exporting features to csv file')
