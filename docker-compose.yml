@@ -7,8 +7,8 @@ services:
       - DISPLAY
     stdin_open: true
     network_mode: host
-    container_name: sgc_miracl_img
-    shm_size: 109216mb
+    container_name: sgc_miracl
+    shm_size: 866501mb
     deploy:
       resources:
         reservations:
@@ -18,5 +18,4 @@ services:
               capabilities: [gpu]
     volumes:
       - /home/sgablecook/.Xauthority:/home/sgablecook/.Xauthority
-      - /home/sgablecook/git/miracl/miracl:/code/miracl
-      - /data1/projects/sgablecook/ACE/debug:/data
+      - /home/sgablecook/git/MIRACL/miracl:/code/miracl
