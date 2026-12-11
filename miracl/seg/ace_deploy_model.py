@@ -49,6 +49,21 @@ import logging
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
+def load_trained_weights(model, trained_model_path):
+    """Load a trained state_dict, tolerating checkpoints saved with MONAI < 1.0.
+
+    MONAI < 1.0 UnetResBlock always created conv3/norm3 but only used them when
+    downsampling; MONAI >= 1.0 only creates them when used. Those unused keys are
+    dropped here; any other mismatch still raises.
+    """
+    state_dict = torch.load(trained_model_path, map_location="cpu", weights_only=True)
+    missing, unexpected = model.load_state_dict(state_dict, strict=False)
+    if missing:
+        raise RuntimeError(f"Missing keys when loading {trained_model_path}: {missing}")
+    bad = [k for k in unexpected if not (".conv3." in k or ".norm3." in k)]
+    if bad:
+        raise RuntimeError(f"Unexpected keys when loading {trained_model_path}: {bad}")
+
 # def deploy_functions(chosen_model, patch_dir_var, monte_var):
 #     # Define global vars
 #     model_name = chosen_model
@@ -150,7 +165,8 @@ def generate_output_single(
         # move the models to gpu
         model.to(device)
         # load trained model
-        model.load_state_dict(torch.load(trained_model_path))
+        #model.load_state_dict(torch.load(trained_model_path))
+        load_trained_weights(model, trained_model_path)
         # set model to eval mode
         model.eval()
         print("Trained model(s) are loaded!")
@@ -216,7 +232,8 @@ def generate_output_MC(
         # move the models to gpu
         model.to(device)
         # load trained model
-        model.load_state_dict(torch.load(trained_model_path))
+        #model.load_state_dict(torch.load(trained_model_path))
+        load_trained_weights(model, trained_model_path)
         # set up the model
         model.eval()
         enable_dropout(model)
@@ -336,7 +353,8 @@ def generate_output_ensemble(
         # move the models to gpu
         model.to(device)
         # load trained model
-        model.load_state_dict(torch.load(trained_model_path))
+        #model.load_state_dict(torch.load(trained_model_path))
+        load_trained_weights(model, trained_model_path)
         # set up the model
         model.eval()
 
@@ -421,7 +439,8 @@ def generate_output_ensemble_of_ensembles(
         # move the models to gpu
         model.to(device)
         # load trained model
-        model.load_state_dict(torch.load(trained_model_path))
+        #model.load_state_dict(torch.load(trained_model_path))
+        load_trained_weights(model, trained_model_path)
         # set up the model
         model.eval()
         enable_dropout(model)
@@ -644,16 +663,14 @@ def deploy_functions(
     # -------------------------------------------------------
     print("preparing dataset!")
 
-    images_val = []
-
-    with os.scandir(input_path) as entries:
-        for entry in entries:
-            if entry.is_file() and entry.name.lower().endswith((".tif", ".tiff")):
-                images_val.append(entry.name)
-
     # load in percentage_brain_patch.json
     with open(os.path.join(input_path, "percentage_brain_patch.json")) as f:
         percentage_brain_patch = json.load(f)
+
+    # use the patches listed in the json rather than scanning the folder, since
+    # model outputs (out_*, MC_*, uncertainty_*) are saved in the same folder
+    # and would otherwise be picked up on a rerun into the same output dir
+    images_val = list(percentage_brain_patch.keys())
 
     # filter through images val based on percentage threshold
     images_val_non_empty = [

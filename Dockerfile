@@ -149,6 +149,7 @@ RUN rm -rf /venvs/mapl3-skeletonization || true && \
     "scipy==1.11.4" \
     "tifffile==2023.12.9" \
     "torch==2.4.0" \
+    "einops==0.6.1" \
     "monai==1.2.0" \
     "tqdm==4.67.3" \
     "nibabel==5.4.2" \
@@ -182,6 +183,7 @@ RUN rm -rf /venvs/ace-env || true && \
     "tifffile==2023.12.9" \
     "torch==2.4.0" \
     "monai==1.2.0" \
+    "einops==0.6.1" \
     "tqdm==4.67.3" \
     "nibabel==5.4.2" \
     "nilearn==0.13.1" \

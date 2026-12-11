@@ -72,3 +72,6 @@ docker-compose.yml
 # Sphinx #
 ##########
 /docs/_build/
+
+# Development #
+.devcontainer/
