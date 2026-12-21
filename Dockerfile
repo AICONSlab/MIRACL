@@ -117,19 +117,6 @@ RUN apt-get update && \
 #--- Docker X11 forwarding directives ---
 
 #STARTUNCOMMENT#
-# Setup host user as container user
-ARG USER_ID=$USER_ID
-ARG GROUP_ID=$GROUP_ID
-ARG USER=$USER
-
-RUN addgroup --gid $GROUP_ID $USER
-RUN adduser --disabled-password --gecos '' --uid $USER_ID --gid $GROUP_ID $USER
-
-# Change owner of /code directory
-RUN chown -R $USER:$USER /code
-# Change to $USER
-USER $USER
-WORKDIR /home/$USER
 #STOPUNCOMMENT#
 
 ################################################################################
@@ -138,40 +125,11 @@ USER root
 RUN mkdir -p /venvs && chown -R $USER:$USER /venvs
 USER $USER
 
-# Install Python 3.11 in a Conda venv and create Skeletonization venv
-RUN rm -rf /venvs/mapl3-skeletonization || true && \
-    rm -rf /venvs/python311 || true && \
-    cd /venvs && \
-    pwd && \
-    conda create -y -p /venvs/python311 python=3.11 && \
-    # export PATH="/venvs/python311/bin:$PATH" && \
-    uv init mapl3-skeletonization --python /venvs/python311/bin/python3.11 && \
-    cd mapl3-skeletonization && \
-    pwd && \
-    ls -l && \
-    uv add "cucim-cu12==25.4.0" \
-    "cupy-cuda12x==13.4.1" \
-    "cuvs-cu12==25.4.0" \
-    "pylibraft-cu12==25.4.0" \
-    "imagecodecs==2023.9.18" \
-    "joblib==1.4.2" \
-    "networkx==3.2.1" \
-    "numpy==1.26.3" \
-    "pandas==2.2.3" \
-    "scikit-image==0.22.0" \
-    "scipy==1.11.4" \
-    "tifffile==2023.12.9" \
-    "torch==2.4.0" \
-    "einops==0.6.1" \
-    "monai==1.2.0" \
-    "tqdm==4.67.3" \
-    "nibabel==5.4.2" \
-    "nilearn==0.13.1" \
-    "pyyaml==6.0.3" \
-    "mne==1.11.0" \
-    "seaborn==0.13.2"
-
-# Install Python 3.11 in a Conda venv and create ACE venv
+# Install Python 3.11 in a Conda venv and create the ACE venv.
+# This is the only uv venv: ACE segmentation and `miracl flow ace`
+# (see run_ace in miracl/flow/cli_flow.py) both run in it.
+# The MAPL3 skeletonization venv and its GPU libraries (cupy, cucim,
+# cuvs, pylibraft) were removed: no code on this branch uses them.
 RUN rm -rf /venvs/ace-env || true && \
     rm -rf /venvs/python311 || true && \
     cd /venvs && \
@@ -182,11 +140,7 @@ RUN rm -rf /venvs/ace-env || true && \
     cd ace-env && \
     pwd && \
     ls -l && \
-    uv add "cucim-cu12==25.4.0" \
-    "cupy-cuda12x==13.4.1" \
-    "cuvs-cu12==25.4.0" \
-    "pylibraft-cu12==25.4.0" \
-    "imagecodecs==2023.9.18" \
+    uv add "imagecodecs==2023.9.18" \
     "joblib==1.4.2" \
     "networkx==3.2.1" \
     "numpy==1.26.3" \

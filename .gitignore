@@ -75,3 +75,5 @@ docker-compose.yml
 
 # Development #
 .devcontainer/
+
+revised_cell_counts/

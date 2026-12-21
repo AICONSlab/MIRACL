@@ -172,7 +172,8 @@ def run_mul(parser, args):
 # 
 
 def run_ace(parser, args):
-    venv_python = "/venvs/mapl3-skeletonization/.venv/bin/python3.11"
+    # ACE runs in the uv venv built in the Dockerfile (/venvs/ace-env)
+    venv_python = "/venvs/ace-env/.venv/bin/python3.11"
     project_root = "/code"
 
     my_env = os.environ.copy()
@@ -181,10 +182,15 @@ def run_ace(parser, args):
     # Reconstruct CLI args
     cli_args = sys.argv[3:]  # skip "miracl flow ace"
 
-    subprocess.run(
+    result = subprocess.run(
         [venv_python, "-m", "miracl.flow.miracl_workflow_ace_interface"] + cli_args,
         env=my_env,
     )
+
+    # pass the workflow's exit code on, so a crash shows up as a failure
+    # (e.g. FAILED in Slurm) instead of a silent success
+    if result.returncode != 0:
+        sys.exit(result.returncode)
 
 def get_parser():
     parser = argparse.ArgumentParser()
