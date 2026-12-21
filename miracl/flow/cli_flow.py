@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 
-from miracl.flow import miracl_workflow_ace_interface
+from miracl.flow import miracl_workflow_ace_interface, miracl_workflow_count_cells
 from miracl.flow.miracl_workflow_ace_parser import ACEWorkflowParser
 
 
@@ -192,6 +192,12 @@ def run_ace(parser, args):
     if result.returncode != 0:
         sys.exit(result.returncode)
 
+
+def run_count_cells(parser, args):
+    # Runs in the same Python as `miracl seg instance` and `miracl seg count_neurons`
+    miracl_workflow_count_cells.main(args)
+
+
 def get_parser():
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers()
@@ -322,6 +328,19 @@ def get_parser():
         formatter_class=ace_parser.formatter_class,
     )
     parser_ace.set_defaults(func=run_ace)
+
+    # count_cells
+    count_cells_parser = miracl_workflow_count_cells.parsefn()
+    parser_count_cells = subparsers.add_parser(
+        miracl_workflow_count_cells.PROG_NAME,
+        parents=[count_cells_parser],
+        add_help=False,
+        help="Count cells per atlas region from a segmentation",
+        usage=count_cells_parser.usage,
+        description=count_cells_parser.description,
+        formatter_class=count_cells_parser.formatter_class,
+    )
+    parser_count_cells.set_defaults(func=run_count_cells)
 
     return parser
 
