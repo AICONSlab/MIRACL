@@ -297,7 +297,9 @@ def convert_nii_to_tiff(input_nii, out_tiff, upsample_ratio, spline_order, trans
         if info is not None and tif_slice.dtype.kind == "f":
             tif_slice = np.clip(np.rint(tif_slice), info.min, info.max)   # splines overshoot
         tif_slice = tif_slice.astype(out_dtype, copy=False)
-        tiff.imwrite(tif_path, tif_slice.T if transpose else tif_slice)
+        # Lossless zlib: these are sparse integer label slices, so deflate shrinks them a lot;
+        # tifffile.imread decodes transparently, so every label value is preserved exactly.
+        tiff.imwrite(tif_path, tif_slice.T if transpose else tif_slice, compression="zlib")
 
     return target
 

@@ -189,9 +189,12 @@ def generate_patch_main(input_folder, output_folder):
                 )
 
 
+            # Lossless zlib: uint8 mask patches compress well (lots of background), and
+            # tifffile.imread decodes transparently, so instance segmentation is unaffected.
             tifffile.imwrite(
                 fname_output_img,
                 img_batch_single.astype("uint8"),
+                compression="zlib",
                 metadata={
                     "DimensionOrder": "ZYX",
                     "SizeC": 1,

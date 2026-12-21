@@ -227,9 +227,13 @@ def image_stacking(
                 img_filename = output_path / (
                     "CC_" + img_list_name[depth_tracker - 1].name
                 )
+                # Lossless compression: these are sparse uint32 label slices (mostly
+                # background 0), so deflate shrinks them massively vs raw. IDs are preserved,
+                # and ITK-SNAP/Fiji still read them. zlib = deflate, built into tifffile.
                 tiff.imwrite(
                     img_filename,
                     img_save_slice.astype(image_type),
+                    compression="zlib",
                     metadata={
                         "DimensionOrder": "YX",
                         "SizeC": 1,

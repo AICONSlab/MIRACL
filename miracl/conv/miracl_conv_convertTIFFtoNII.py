@@ -385,7 +385,12 @@ def savenii(newdata, d, outnii, downz, vx=None, vz=None, cent=None, nearest=Fals
     mat[3, 3] = 1
 
     # roll dimensions
-    data_array = np.rollaxis(newdata, 0, 3)
+    # Pull the memmap fully into RAM first. The zoom below indexes the result with z as the
+    # last axis, so on a Lustre-backed memmap it faults millions of tiny strided reads over the
+    # network (process sleeps on RPCs: ~3% CPU, 0% iowait, hours). np.array() forces one
+    # sequential bulk read into a RAM array; the zoom then runs at memory speed. The whole
+    # volume is only ~22 GB and the nodes have ~2 TB RAM.
+    data_array = np.rollaxis(np.array(newdata), 0, 3)
 
     # downsample z dim
 
@@ -435,8 +440,16 @@ def main(args):
     print(f"  nearest:    {nearest}")
 
     cpuload = 0.95
-    cpus = multiprocessing.cpu_count()
-    ncpus = int(cpuload * cpus)
+    # Respect the SLURM/cgroup CPU allocation. multiprocessing.cpu_count() returns the whole
+    # node's core count (e.g. 256), ignoring --cpus-per-task, so on a fat node this spawned
+    # ~243 threads that each hold a full-resolution slice in RAM at once (~178 MB each here),
+    # driving RSS to ~48 GB and pinning the job against its --mem limit until the wall clock
+    # killed it. sched_getaffinity honors the cpuset we were actually given (e.g. 32).
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except AttributeError:               # not available on all platforms; fall back
+        cpus = multiprocessing.cpu_count()
+    ncpus = max(1, int(cpuload * cpus))
 
     # Get file list
 

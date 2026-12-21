@@ -89,10 +89,11 @@ def process_single_file(
         if img_size is None:
             seg_img = tifffile.imread(input_file)
             img_size = seg_img.shape
-        # save an empty file of the same size
+        # save an empty file of the same size (all-zero -> compresses to almost nothing)
         tifffile.imwrite(
             save_cc_file,
             np.zeros(img_size, dtype=np.uint16),
+            compression="zlib",
             metadata={
                 "DimensionOrder": "ZYX",
                 "SizeC": 1,
@@ -140,10 +141,12 @@ def process_single_file(
                 else:
                     neuron_info_dict[str(region["label"])][prop] = region[prop]
 
-    # save the connected components image
+    # save the connected components image. Lossless zlib: sparse uint16 labels compress
+    # well and tifffile.imread decodes transparently, so downstream stacking is unaffected.
     tifffile.imwrite(
         save_cc_file,
         seg_img_cc.astype(np.uint16),
+        compression="zlib",
         metadata={
             "DimensionOrder": "ZYX",
             "SizeC": 1,

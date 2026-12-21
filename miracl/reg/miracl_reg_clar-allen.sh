@@ -45,6 +45,9 @@ function usage() {
             If l. is specified (m & v cannot be specified)
         t.  input custom atlas (for example for registering sections)
         f.  save mosaic figure (.png) of atlas labels registered to clarity (default: 1)
+        T.  save tiff versions of the registered labels (default: 1)
+            reg_final/*_clar_vox.tif & reg_final/*_tiff_clar/ (full-res slice stack), plus their
+            intermediates in clar_<atlas>_reg/. Set to 0 to skip them; the nifti outputs are unaffected
         p.  if utilfn intensity correction already run, skip correction inside registration (default: 0)
         w.  warp high-res clarity to atlas space (default: 0)
         n.  chan # for extracting single channel from multiple channel data (default: none)
@@ -159,7 +162,7 @@ if [[ "$#" -gt 1 ]]; then # $# > 1 means args are provided hence script mode is 
 
   printf "\n Running in script mode \n"
 
-  while getopts ":i:c:r:o:a:m:v:l:f:p:t:w:b:s:n:x:I:O:B:P:R:e:" opt; do
+  while getopts ":i:c:r:o:a:m:v:l:f:p:t:w:b:s:n:x:I:O:B:P:R:e:T:" opt; do
 
     case "${opt}" in
 
@@ -249,6 +252,10 @@ if [[ "$#" -gt 1 ]]; then # $# > 1 means args are provided hence script mode is 
     
     e)
       exportpath="${OPTARG}"
+      ;;
+
+    T)
+      savetiff="${OPTARG}"
       ;;
 
     *)
@@ -564,6 +571,15 @@ if [[ -z ${warphres} ]] || [[ "${warphres}" == "None" ]]; then
   warphres=0
 fi
 
+# save tiff versions of the registered labels
+if [[ -z ${savetiff} ]] || [[ "${savetiff}" == "None" ]]; then
+  savetiff=1
+fi
+if [[ "${savetiff}" != 0 ]] && [[ "${savetiff}" != 1 ]]; then
+  printf "ERROR: < -T => (save label tiffs) > only takes as inputs: 0 or 1\n"
+  exit 1
+fi
+
 # Check and validate percentile_thr input
 if [[ -z "${percentile_thr}" ]] || [[ "${percentile_thr}" == "None" ]]; then
   percentile_thr=5
@@ -607,6 +623,7 @@ printf "l: Atlas labels to warp: %s\n" "${lbls}"
 printf "p: Prebias: %s\n" "${prebias}"
 printf "f: Save Mosaic figure: %s\n" "${savefig}"
 printf "w: Warp high-res clarity to atlas space: %s\n" "${warphres}"
+printf "T: Save label tiffs: %s\n" "${savetiff}"
 printf "n: Channel #: %s\n" "${cn}"
 printf "x: Channel prefix: %s\n" "${cp}"
 if [[ "$atlas" == "waxholm" ]]; then
@@ -1005,36 +1022,8 @@ function warpatlaslbls() {
   # get org tag
   ortmatrix=$(PrintHeader "${inclar}" 4 | tr 'x' ' ')
 
-  ifdsntexistrun "${ortlbls}" "Orienting ${atlas} labels" SetDirectionByMatrix "${wrplbls}" "${ortlbls}" "${ortmatrix}"
-
-  # swap dim (x=>y / y=>x)
-  # ifdsntexistrun ${swplbls} "Swapping label dimensions" \
-  # PermuteFlipImageOrientationAxes 3 ${ortlbls} ${swplbls}  1 0 2  0 0 0
-
-  ifdsntexistrun "${unpadtif}" "Swapping label dimensions & converting to tif" \
-    PermuteFlipImageOrientationAxes 3 "${ortlbls}" "${unpadtif}" 1 0 2 0 0 0
-
-  # ifdsntexistrun ${tiflbls} "Un-padding high res tif" c3d ${unpadtif} -pad -15% -15% -o ${tiflbls}
-
-  if [[ "${vox}" == 10 ]]; then
-    padvox=11.5
-  else
-    padvox=12
-  fi
-
-  printf "\n pad vox: %s\n" "${padvox}"
-
-  ifdsntexistrun "${tiflbls}" "Un-padding high res tif" c3d "${unpadtif}" -pad -"${padvox}"% -"${padvox}"% -o "${tiflbls}"
-
-  # create hres tif lbls
-
-  # upsample to img dimensions
-  # df=`echo ${inclar} | egrep -o "[0-9]{2}x_down" | egrep -o "[0-9]{2}"`
-
-  # Print calculated downsampling factor
-  # printf "\nUsing downsampling factor $df.\n"
-
-  # get img dim
+  # get img dim (also used by the nifti label extraction further down, so it is
+  # computed here, outside the optional tiff block)
   alldim=$(PrintHeader "${inclar}" 2)
   IFS='x' read -ra dimensions <<<"$alldim"
   x="${dimensions[0]}"
@@ -1047,96 +1036,133 @@ function warpatlaslbls() {
   printf "  z: %s\n" "${z}"
   printf "  yz: %s\n" "${yz}"
 
-  # # Print header dimensions
-  # printf "\nHeader dimensions:\nx = $x\ny = $y\nyz = $yz\nz = $z\n"
+  # Tiff versions of the labels (-T, default 1). None of these outputs are used by
+  # the nifti steps after this block, so skipping them leaves the niftis unchanged.
+  if [[ "${savetiff}" == 1 ]]; then
 
-  # ox=$(($y*$df)) ;
-  # oy=$(($x*$df)) ;
-  # oz=$(($z*$df)) ;
+    ifdsntexistrun "${ortlbls}" "Orienting ${atlas} labels" SetDirectionByMatrix "${wrplbls}" "${ortlbls}" "${ortmatrix}"
 
-  # # Print upsamle dimensions
-  # printf "\nUpsample dimensions:\nox = $ox\noy = $oy\noz = $oz\n"
+    # swap dim (x=>y / y=>x)
+    # ifdsntexistrun ${swplbls} "Swapping label dimensions" \
+    # PermuteFlipImageOrientationAxes 3 ${ortlbls} ${swplbls}  1 0 2  0 0 0
 
-  # ifdsntexistrun ${restif} "Converting high res lbls to tif" \
-  # c3d ${tiflbls} -resample ${ox}x${oy}x${oz}mm -o ${restif}
+    ifdsntexistrun "${unpadtif}" "Swapping label dimensions & converting to tif" \
+      PermuteFlipImageOrientationAxes 3 "${ortlbls}" "${unpadtif}" 1 0 2 0 0 0
 
-  # get tiflbls dim
-  # tiflblsdim=$(PrintHeader reg_final/annotation_hemi_combined_"${vox}"um_clar_vox.tif 2)
-  printf "tiflbls: %s\n" "${tiflbls}"
-  tiflblsdim=$(PrintHeader "${tiflbls}" 2)
-  IFS='x' read -ra dimensions <<<"$tiflblsdim"
-  tiflblsx="${dimensions[0]}"
-  tiflblsy="${dimensions[1]}"
-  tiflblsz="${dimensions[2]}"
-  tiflblsyz="${dimensions[1]}x${dimensions[2]}"
-  printf "  tiflblsdim: %s\n" "${tiflblsdim}"
-  printf "  tiflblsx: %s\n" "${tiflblsx}"
-  printf "  tiflblsy: %s\n" "${tiflblsy}"
-  printf "  tiflblsz: %s\n" "${tiflblsz}"
-  printf "  tiflblsyz: %s\n" "${tiflblsyz}"
+    # ifdsntexistrun ${tiflbls} "Un-padding high res tif" c3d ${unpadtif} -pad -15% -15% -o ${tiflbls}
 
-  # get num slices (z dim)
-  orgclar=$(realpath "${orgclar}")
+    if [[ "${vox}" == 10 ]]; then
+      padvox=11.5
+    else
+      padvox=12
+    fi
 
-  if [[ "${channum}" == "-999999" && "${chanprefix}" == "-999999" ]]; then
-    orgclarz=$(ls "${orgclar}"/*.tif* | wc -l)
-    firstslice="${orgclar}/$(ls "${orgclar}" | head -n1)"
-  else
-    find_channel_files() {
-      local channel_pattern="${chanprefix}${channum}"
-      find "${orgclar}" -maxdepth 1 -name "*${channel_pattern}*" "$@"
-    }
+    printf "\n pad vox: %s\n" "${padvox}"
 
-    orgclarz=$(find_channel_files | wc -l)
-    firstslice=$(find_channel_files -print | head -n 1)
-  fi
+    ifdsntexistrun "${tiflbls}" "Un-padding high res tif" c3d "${unpadtif}" -pad -"${padvox}"% -"${padvox}"% -o "${tiflbls}"
 
-  # get first_slice dim
-  firstslicedim=$(PrintHeader "${firstslice}" 2)
-  IFS='x' read -ra dimensions <<<"${firstslicedim}"
-  firstslicex="${dimensions[0]}"
-  firstslicey="${dimensions[1]}"
-  printf "  orgclarz: %s\n" "${orgclarz}"
-  printf "  firstslice: %s\n" "${firstslice}"
-  printf "  firstslicedim: %s\n" "${firstslicedim}"
-  printf "  firstslicex: %s\n" "${firstslicex}"
-  printf "  firstslicey: %s\n" "${firstslicey}"
+    # create hres tif lbls
 
-  printf "\n orgclar: %s \n" "${orgclar}"
-  printf "\n orgclar z: %s \n" "${orgclarz}"
+    # upsample to img dimensions
+    # df=`echo ${inclar} | egrep -o "[0-9]{2}x_down" | egrep -o "[0-9]{2}"`
 
-  ifdsntexistrun "${tiflblszstack}" "Resampling high res tif" ResampleImage 3 "${tiflbls}" "${tiflblszstack}" "${tiflblsx}"x"${tiflblsy}"x"${orgclarz}" 1 1 3
-  # 1- Spacing , 1- NN, 3- ushort
+    # Print calculated downsampling factor
+    # printf "\nUsing downsampling factor $df.\n"
 
-  if [[ ! -d "${tifdirreg}" ]]; then
-    mkdir -p "${tifdirreg}" "${tifdirregfinal}"
-  fi
+    # # Print header dimensions
+    # printf "\nHeader dimensions:\nx = $x\ny = $y\nyz = $yz\nz = $z\n"
 
-  firstlbl="${tifdirreg}"/lbls_slice_000000.tif
+    # ox=$(($y*$df)) ;
+    # oy=$(($x*$df)) ;
+    # oz=$(($z*$df)) ;
 
-  # Create a series of 2D TIFF files, one for each slice in the original 3D stack
-  python /code/miracl/reg/miracl_reg_clar-atlas_utility.py "${tiflblszstack}" "${tifdirreg}" "lbls_slice_%06d.tif"
+    # # Print upsamle dimensions
+    # printf "\nUpsample dimensions:\nox = $ox\noy = $oy\noz = $oz\n"
 
-  # Start loop from zero index
-  loop_z=$(python -c "print(${orgclarz}-1)")
+    # ifdsntexistrun ${restif} "Converting high res lbls to tif" \
+    # c3d ${tiflbls} -resample ${ox}x${oy}x${oz}mm -o ${restif}
 
-  firstlblclar=${tifdirregfinal}/lbls_clar_slice_000000.tif
+    # get tiflbls dim
+    # tiflblsdim=$(PrintHeader reg_final/annotation_hemi_combined_"${vox}"um_clar_vox.tif 2)
+    printf "tiflbls: %s\n" "${tiflbls}"
+    tiflblsdim=$(PrintHeader "${tiflbls}" 2)
+    IFS='x' read -ra dimensions <<<"$tiflblsdim"
+    tiflblsx="${dimensions[0]}"
+    tiflblsy="${dimensions[1]}"
+    tiflblsz="${dimensions[2]}"
+    tiflblsyz="${dimensions[1]}x${dimensions[2]}"
+    printf "  tiflblsdim: %s\n" "${tiflblsdim}"
+    printf "  tiflblsx: %s\n" "${tiflblsx}"
+    printf "  tiflblsy: %s\n" "${tiflblsy}"
+    printf "  tiflblsz: %s\n" "${tiflblsz}"
+    printf "  tiflblsyz: %s\n" "${tiflblsyz}"
 
-  printf "\n firstslice: %s \n" "${firstslice}"
-  printf "\n firstslice x: %s \n" "${firstslicex}"
-  printf "\n firstslice y: %s \n" "${firstslicey}"
+    # get num slices (z dim)
+    orgclar=$(realpath "${orgclar}")
 
-  # printf "\n loop z: ${loop_z} \n"
+    if [[ "${channum}" == "-999999" && "${chanprefix}" == "-999999" ]]; then
+      orgclarz=$(ls "${orgclar}"/*.tif* | wc -l)
+      firstslice="${orgclar}/$(ls "${orgclar}" | head -n1)"
+    else
+      find_channel_files() {
+        local channel_pattern="${chanprefix}${channum}"
+        find "${orgclar}" -maxdepth 1 -name "*${channel_pattern}*" "$@"
+      }
 
-  if [[ ! -f "${firstlblclar}" ]]; then
+      orgclarz=$(find_channel_files | wc -l)
+      firstslice=$(find_channel_files -print | head -n 1)
+    fi
 
-    printf "\n Resampling tiff slices to original space \n"
+    # get first_slice dim
+    firstslicedim=$(PrintHeader "${firstslice}" 2)
+    IFS='x' read -ra dimensions <<<"${firstslicedim}"
+    firstslicex="${dimensions[0]}"
+    firstslicey="${dimensions[1]}"
+    printf "  orgclarz: %s\n" "${orgclarz}"
+    printf "  firstslice: %s\n" "${firstslice}"
+    printf "  firstslicedim: %s\n" "${firstslicedim}"
+    printf "  firstslicex: %s\n" "${firstslicex}"
+    printf "  firstslicey: %s\n" "${firstslicey}"
 
-    for i in $(seq 0 "${loop_z}"); do
-      i=$(printf %06d "$i")
-      ResampleImage 2 "${tifdirreg}"/lbls_slice_"${i}".tif "${tifdirregfinal}"/lbls_clar_slice_"${i}".tif "${firstslicex}"x"${firstslicey}" 1 1 3
-    done
+    printf "\n orgclar: %s \n" "${orgclar}"
+    printf "\n orgclar z: %s \n" "${orgclarz}"
 
+    ifdsntexistrun "${tiflblszstack}" "Resampling high res tif" ResampleImage 3 "${tiflbls}" "${tiflblszstack}" "${tiflblsx}"x"${tiflblsy}"x"${orgclarz}" 1 1 3
+    # 1- Spacing , 1- NN, 3- ushort
+
+    if [[ ! -d "${tifdirreg}" ]]; then
+      mkdir -p "${tifdirreg}" "${tifdirregfinal}"
+    fi
+
+    firstlbl="${tifdirreg}"/lbls_slice_000000.tif
+
+    # Create a series of 2D TIFF files, one for each slice in the original 3D stack
+    python /code/miracl/reg/miracl_reg_clar-atlas_utility.py "${tiflblszstack}" "${tifdirreg}" "lbls_slice_%06d.tif"
+
+    # Start loop from zero index
+    loop_z=$(python -c "print(${orgclarz}-1)")
+
+    firstlblclar=${tifdirregfinal}/lbls_clar_slice_000000.tif
+
+    printf "\n firstslice: %s \n" "${firstslice}"
+    printf "\n firstslice x: %s \n" "${firstslicex}"
+    printf "\n firstslice y: %s \n" "${firstslicey}"
+
+    # printf "\n loop z: ${loop_z} \n"
+
+    if [[ ! -f "${firstlblclar}" ]]; then
+
+      printf "\n Resampling tiff slices to original space \n"
+
+      for i in $(seq 0 "${loop_z}"); do
+        i=$(printf %06d "$i")
+        ResampleImage 2 "${tifdirreg}"/lbls_slice_"${i}".tif "${tifdirregfinal}"/lbls_clar_slice_"${i}".tif "${firstslicex}"x"${firstslicey}" 1 1 3
+      done
+
+    fi
+
+  else 
+    printf "\n Skipping tiff versions of the labels (-T 0) \n"
   fi
 
   # warp nifti to org space

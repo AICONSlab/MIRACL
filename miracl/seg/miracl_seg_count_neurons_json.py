@@ -527,8 +527,10 @@ def load_image_parallel(
     shared_arr, arr = create_shared_array(dtype=dtype, shape=shape)
     if verbose:
         print(f"Done creating array... in {time.perf_counter() - start} seconds")
-    # fill in the array
-    arr[:] = np.zeros(shape, dtype=dtype)
+    # fill in the array. The shared RawArray is already zero-initialized, so write the scalar
+    # directly instead of `np.zeros(shape, dtype=dtype)` - the latter allocates a second
+    # full-volume temporary, briefly doubling peak RAM for this (often 60-100GB) label stack.
+    arr[:] = 0
 
     with closing(
         mp.Pool(
