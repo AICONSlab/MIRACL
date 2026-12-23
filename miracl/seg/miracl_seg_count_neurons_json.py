@@ -14,7 +14,6 @@ import tifffile as tiff
 from tqdm import tqdm
 
 ATLAS_DIR = Path(os.environ.get("aradir")).parent
-print(ATLAS_DIR)
 ARA_DIR = ATLAS_DIR / "ara"
 WAXHOLM_LABEL_FILE = ATLAS_DIR / "waxholm" / "WHS_SD_rat_atlas_v4.label"
 PROG_NAME = "count_neurons"
@@ -198,10 +197,10 @@ def validate_inputs(
         0 <= cpu_load <= 1
     ), f"CPU load must be between 0 and 1 (value provided: {cpu_load})"
 
-    # ensure minimum area is > 0
+    # ensure minimum area is >= 0 (0 keeps every object, same as 1)
     assert (
-        min_area > 0
-    ), f"Minimum area must be greater than 0 (value provided {min_area})"
+        min_area >= 0
+    ), f"Minimum area must be 0 or more (value provided {min_area})"
 
     # ensure max area is > min area
     assert (
@@ -279,7 +278,7 @@ def save_results(
     """
     # load it atlas csv
     if atlas == "allen":
-        graph = pd.read_csv(ATLAS_DIR / f"ara_mouse_structure_graph_hemi_{hemi}.csv")
+        graph = pd.read_csv(ARA_DIR / f"ara_mouse_structure_graph_hemi_{hemi}.csv")
     else:
         graph = pd.read_csv(
             WAXHOLM_LABEL_FILE,
@@ -345,13 +344,6 @@ def save_results(
         # Waxholm label file only provides names
         info_cols = ["LabelID", "LabelName"]
 
-    # # add columns from atlas
-    # count_df["LabelName"] = count_df["LabelID"].map(name_dict)
-    # count_df["LabelAbrv"] = count_df["LabelID"].map(acronym_dict)
-    # count_df["ParentID"] = count_df["LabelID"].map(parent_id_dict)
-    # count_df["IDPath"] = count_df["LabelID"].map(path_dict)
-    # count_df["Depth"] = count_df["LabelID"].map(depth_dict)
-
     count_df.columns = [c[0] + "_" + c[1] if c[1] else c[0] for c in count_df.columns]
     count_df = count_df.rename(
         {"Volume_count": "Count"},
@@ -372,20 +364,6 @@ def save_results(
             region_cols += ["Region_Vol_mm3", "Density_per_mm3"]
 
     # reorder columns
-    # cols = [
-    #     "LabelID",
-    #     "LabelAbrv",
-    #     "LabelName",
-    #     "ParentID",
-    #     "IDPath",
-    #     "Depth",
-    #     "Area_min",
-    #     "Area_max",
-    #     "Area_mean",
-    #     "Area_std",
-    #     "Area_sum",
-    #     "Count",
-    # ]
     cols = info_cols + [
         "Volume_min",
         "Volume_max",
@@ -396,8 +374,10 @@ def save_results(
     ] + region_cols
     count_df = count_df[cols]
 
+    # Density only exists when a voxel size was given; otherwise sort by cell count
+    sort_col = "Density_per_mm3" if "Density_per_mm3" in count_df.columns else "Count"
     count_df_sorted = count_df.sort_values(
-        ["Density_per_mm3"],
+        [sort_col],
         ascending=False,
     )
 

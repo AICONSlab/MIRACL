@@ -33,7 +33,6 @@ from scipy.ndimage import binary_fill_holes
 import json
 import argparse
 import sys
-import pdb
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -107,21 +106,33 @@ def generate_patch_main(input_folder, output_folder):
 
     img_list_name.sort()
 
+    # Stop early if there are no slices
+    if not img_list_name:
+        raise FileNotFoundError(f"No .tif/.tiff slices found in {input_path}")
+
     # create equal size image slices for third dimension of batch - the last stack might have size of less than batch_size
     stack_index_img = [
         img_list_name[x: x + batch_size]
         for x in range(0, len(img_list_name), batch_size)
     ]
 
-    num_patches = 0
+    percentage_brain_patch = {}
     for idx1, stack in enumerate(stack_index_img):
         img_list = []
+        brain_voxels = 0  # brain voxels in each patch of this stack, summed over its slices
 
         print(f"  \nProcessing image slices for Z-dim...\n")
         for idx2, file in enumerate(stack):
             print("  Slice: ", file)
             fname_input_img = os.path.join(input_path, file)
             img = io.imread(fname_input_img)
+
+            # create a brain mask for the img. Otsu fails on a slice that is all one value
+            # (e.g. a blank slice of a binary segmentation), so those get an empty mask
+            if img.min() == img.max():
+                img_binary = np.zeros(img.shape, dtype=np.bool_)
+            else:
+                img_binary = binary_fill_holes(img > threshold_otsu(img))
 
             # check if the img needs zero padding
             if (img.shape[0] % batch_size) != 0:
@@ -140,6 +151,12 @@ def generate_patch_main(input_folder, output_folder):
             batch_arr_img = blockshaped(img_padding, batch_size, batch_size)
 
             img_list.append(batch_arr_img)
+
+            img_padding_binary = np.zeros((img_height, img_width), dtype=np.bool_)
+            img_padding_binary[: img.shape[0], : img.shape[1]] = img_binary
+            brain_voxels = brain_voxels + blockshaped(
+                img_padding_binary, batch_size, batch_size
+            ).sum(axis=(1, 2))
 
         img_batch = np.stack(img_list, axis=1)
 
@@ -189,11 +206,11 @@ def generate_patch_main(input_folder, output_folder):
                 )
 
 
-            # Lossless zlib: uint8 mask patches compress well (lots of background), and
-            # tifffile.imread decodes transparently, so instance segmentation is unaffected.
+            # Lossless zlib: patches keep the input's data type and compress well (lots of background)
+            # tifffile.imread decodes transparently
             tifffile.imwrite(
                 fname_output_img,
-                img_batch_single.astype("uint8"),
+                img_batch_single,#.astype("uint8"),
                 compression="zlib",
                 metadata={
                     "DimensionOrder": "ZYX",
@@ -205,10 +222,15 @@ def generate_patch_main(input_folder, output_folder):
                 },
             )
 
-            num_patches += 1
+            percentage_brain_patch[file_img] = 100 * brain_voxels[i] / (batch_size**3)
 
+    # save percentage of brain in each patch as json. Written after every patch, so it
+    # also marks that patch generation finished
+    with open(output_path / output_dir_subfolder / "percentage_brain_patch.json", "w") as f:
+        json.dump(percentage_brain_patch, f, indent=4)
+    
     print(
-        f"  \nIn total, {num_patches} patches have been saved to '{output_path}/{output_dir_subfolder}/'!"
+        f"  \nIn total, {len(percentage_brain_patch)} patches have been saved to '{output_path}/{output_dir_subfolder}/'!"
     )
 
     logging.debug("generate_patch_main called")
@@ -217,8 +239,8 @@ def generate_patch_main(input_folder, output_folder):
     return gen_patch_folder
 
 def main(args):
-    parser = parsefn()
-    args = parser.parse_args()
+    # args is already parsed (by cli_seg, or by __main__ below). Don't call parse_args() here:
+    # it would re-read the whole command line, including "seg ace_generate_patch"
     print(args)
     print("ACE generating patches!!! :)")
     input_dir = args.input_dir
@@ -228,4 +250,4 @@ def main(args):
 
 if __name__ == "__main__":
     print("in main function")
-    main(sys.argv)
+    main(parsefn().parse_args())
