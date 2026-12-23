@@ -112,8 +112,8 @@ def parsefn():
         "-o",
         "--output_dir",
         required=True,
-        help="Output folder for the per-region count CSV and the intermediate files "
-        "(patches, labelled cell slices and cell info JSON). For ACE output, use the "
+        help="Output folder for the intermediate files (patches, labelled cell slices and "
+        "cell info JSON) and, unless --counts_dir is given, the per-region count CSV. For ACE output, use the "
         "seg_final folder, which already holds the patches",
     )
     required.add_argument(
@@ -166,6 +166,13 @@ def parsefn():
         help="Voxel size of the label slices in um; adds region volume (mm³) and "
         "density (cells/mm³) columns (default: off)",
     )
+    parser.add_argument(
+        "--counts_dir",
+        default=None,
+        help="Folder for the count CSV and neuron_info_final_with_label.json, e.g. one per "
+        "label set when counting the same cells against several registrations "
+        "(default: --output_dir)",
+    )
 
     parser.add_argument("-h", "--help", action="help", help="Show this help message and exit")
     return parser
@@ -177,12 +184,16 @@ def main(args):
     seg_tiff_dir = Path(args.seg_tiff_dir)
     label_tiff_dir = Path(args.label_tiff_dir)
     output_dir = Path(args.output_dir)
+    # The patches and cells only depend on the segmentation, so they stay in output_dir;
+    # the counts depend on the labels too, so they can go somewhere else
+    counts_dir = Path(args.counts_dir) if args.counts_dir else output_dir
 
     print("Running the count cells workflow!")
     print("The following parameters will be used:\n")
     print(f"  Segmentation tiff folder: {seg_tiff_dir}")
     print(f"  Label tiff folder:        {label_tiff_dir}")
     print(f"  Output folder:            {output_dir}")
+    print(f"  Counts folder:            {counts_dir}")
     print(f"  Min / max cell size:      {args.min_area} / {args.max_area} voxels")
     print(f"  Slices skipped at ends:   {args.skip}")
     print(f"  Hemispheres:              {args.hemi}")
@@ -233,7 +244,7 @@ def main(args):
         "--max-area", str(args.max_area),   # largest object counted, in voxels
         "--skip", str(args.skip),           # leave out cells in the first/last N slices
         "--hemi", args.hemi,                # combined or split (Allen only)
-        "-o", str(output_dir),              # CSV goes here
+        "-o", str(counts_dir),              # CSV goes here
         "-c", str(cpu_load),
         "-a", args.atlas,                   # allen or waxholm
     ]
