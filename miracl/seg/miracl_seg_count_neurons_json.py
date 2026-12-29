@@ -14,8 +14,6 @@ import tifffile as tiff
 from tqdm import tqdm
 
 ATLAS_DIR = Path(os.environ.get("aradir")).parent
-ARA_DIR = ATLAS_DIR / "ara"
-WAXHOLM_LABEL_FILE = ATLAS_DIR / "waxholm" / "WHS_SD_rat_atlas_v4.label"
 PROG_NAME = "count_neurons"
 FULL_PROG_NAME = f"miracl seg {PROG_NAME}"
 
@@ -106,6 +104,13 @@ def parsefn():
         "-a", "--atlas", type=str, default="allen",
         choices=["allen", "waxholm"],
         help="Atlas the labels come from (default: %(default)s)",
+    )
+    optional_args.add_argument(
+        "--sort-by", type=str, default="density",
+        choices=["density", "count", "id"],
+        help="""Row order of the CSV: density or count (highest first) or id (label ID, lowest
+        first; rows line up across CSVs). density needs --voxel-size, otherwise count is used
+        (default: %(default)s)""",
     )
     optional_args.add_argument(
         "-v",
@@ -258,6 +263,7 @@ def save_results(
     atlas: str = "allen",
     region_vols: Optional[pd.DataFrame] = None,
     voxel_size: Optional[List[float]] = None,
+    sort_by: str = "density",
 ):
     """Save the final results to a CSV file that includes atlas information about regions.
 
@@ -275,13 +281,18 @@ def save_results(
     :param voxel_size: Native voxel size in um; if given with region_vols, Region_Vol_mm3
     and Density_per_mm3 columns are also added, defaults to None
     :type voxel_size: Optional[List[float]], optional
+    :param sort_by: Row order of the CSV: "density" or "count" (highest first) or "id"
+    (lowest first); density falls back to count without voxel_size, defaults to "density"
+    :type sort_by: str, optional
     """
     # load it atlas csv
     if atlas == "allen":
-        graph = pd.read_csv(ARA_DIR / f"ara_mouse_structure_graph_hemi_{hemi}.csv")
+        graph = pd.read_csv(
+            ATLAS_DIR / "ara" / f"ara_mouse_structure_graph_hemi_{hemi}.csv"
+        )
     else:
         graph = pd.read_csv(
-            WAXHOLM_LABEL_FILE,
+            ATLAS_DIR / "waxholm" / "WHS_SD_rat_atlas_v4.label",
             comment="#", 
             sep=r"\s+", 
             header=None, 
@@ -316,13 +327,6 @@ def save_results(
 
     # save results to csv
     count_df = count_df[count_df.LabelID.isin(graph.id)]
-
-    # # make dicts
-    # name_dict = dict(zip(graph.id, graph.name))
-    # acronym_dict = dict(zip(graph.id, graph.acronym))
-    # parent_id_dict = dict(zip(graph.id, graph.parent_structure_id))
-    # path_dict = dict(zip(graph.id, graph.structure_id_path))
-    # depth_dict = dict(zip(graph.id, graph.depth))
 
     # add columns from atlas
     name_dict = dict(zip(graph.id, graph.name))
@@ -374,11 +378,15 @@ def save_results(
     ] + region_cols
     count_df = count_df[cols]
 
+    sort_cols = {"density": "Density_per_mm3", "count": "Count", "id": "LabelID"}
+    sort_col = sort_cols[sort_by]
     # Density only exists when a voxel size was given; otherwise sort by cell count
-    sort_col = "Density_per_mm3" if "Density_per_mm3" in count_df.columns else "Count"
+    if sort_col not in count_df.columns:
+        sort_col = "Count"
+    # IDs go lowest first; density and count go highest first
     count_df_sorted = count_df.sort_values(
         [sort_col],
-        ascending=False,
+        ascending=(sort_col == "LabelID"),
     )
 
     if atlas == "allen":
@@ -631,6 +639,7 @@ def main(args):
     # Namespace without an atlas attribute
     atlas = getattr(args, "atlas", "allen")
     voxel_size = getattr(args, "voxel_size", None)
+    sort_by = getattr(args, "sort_by", "density")
 
     start_time = time.perf_counter()
 
@@ -695,6 +704,7 @@ def main(args):
         atlas=atlas,
         region_vols=region_vols,
         voxel_size=voxel_size,
+        sort_by=sort_by,
     )
 
     print(

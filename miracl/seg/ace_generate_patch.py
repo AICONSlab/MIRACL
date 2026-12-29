@@ -21,7 +21,6 @@ output:
 # import libraries
 #######################################
 
-import skimage.io as io
 import os
 import numpy as np
 from math import floor
@@ -66,6 +65,7 @@ def generate_patch_main(input_folder, output_folder):
     output_path = Path(output_folder)
     output_dir_subfolder = "generated_patches"
 
+    print("\nGenerating patches!")
     print(f"input_path = {input_path}")
     print(f"output_path = {output_path}")
 
@@ -125,7 +125,14 @@ def generate_patch_main(input_folder, output_folder):
         for idx2, file in enumerate(stack):
             print("  Slice: ", file)
             fname_input_img = os.path.join(input_path, file)
-            img = io.imread(fname_input_img)
+            # tifffile returns the stored values and ignores any colour table. skimage 0.14's
+            # io.imread applies it, so e.g. a mask Fiji saved with an inverted LUT came back
+            # as inverted RGB (H, W, 3)
+            img = tifffile.imread(fname_input_img)
+            if img.ndim != 2:
+                raise ValueError(
+                    f"{file}: expected a single-channel 2D slice, got shape {img.shape}"
+                )
 
             # create a brain mask for the img. Otsu fails on a slice that is all one value
             # (e.g. a blank slice of a binary segmentation), so those get an empty mask

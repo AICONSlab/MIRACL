@@ -141,11 +141,15 @@ def process_single_file(
                 else:
                     neuron_info_dict[str(region["label"])][prop] = region[prop]
 
-    # save the connected components image. Lossless zlib: sparse uint16 labels compress
+    # uint16 holds cell IDs up to 65,535; only patches with more cells than that need uint32
+    # (stacking casts every patch to uint32 before adding its running cell count, so it reads both)
+    cc_dtype = np.uint16 if num_cells <= np.iinfo(np.uint16).max else np.uint32
+
+    # save the connected components image. Lossless zlib: sparse labels compress
     # well and tifffile.imread decodes transparently, so downstream stacking is unaffected.
     tifffile.imwrite(
         save_cc_file,
-        seg_img_cc.astype(np.uint16),
+        seg_img_cc.astype(cc_dtype),
         compression="zlib",
         metadata={
             "DimensionOrder": "ZYX",

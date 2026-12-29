@@ -85,6 +85,8 @@ def parsefn():
     #   --voxel-size X Y Z        off       voxel size of the label slices in um; adds region
     #                                       volume (mm³) and density (cells/mm³) columns
     #   --skip                    50        leave out cells centred in the first/last N slices
+    #   --sort-by                 density   row order of the CSV: density, count or id;
+    #                                       density falls back to count without --voxel-size
     #   -c, --cpu-load            0.3       fraction of ALL the node's cores
     #   -v, --verbose             off
     #   Writes segmentation_features_ara_labels_<hemi>.csv (Allen) or
@@ -173,6 +175,14 @@ def parsefn():
         "label set when counting the same cells against several registrations "
         "(default: --output_dir)",
     )
+    parser.add_argument(
+        "--sort-by",
+        choices=["density", "count", "id"],
+        default="density",
+        help="Row order of the count CSV: density or count (highest first) or id (label ID, "
+        "lowest first; rows line up across CSVs). density needs --voxel-size, otherwise "
+        "count is used (default: %(default)s)",
+    )
 
     parser.add_argument("-h", "--help", action="help", help="Show this help message and exit")
     return parser
@@ -199,6 +209,7 @@ def main(args):
     print(f"  Hemispheres:              {args.hemi}")
     print(f"  Atlas:                    {args.atlas}")
     print(f"  Voxel size (um):          {args.voxel_size}")
+    print(f"  CSV sorted by:            {args.sort_by}")
 
     # -c is a fraction of ALL the node's cores; this uses only the cores Slurm gave the job
     cpu_load = len(os.sched_getaffinity(0)) / os.cpu_count()
@@ -235,8 +246,8 @@ def main(args):
     if not neuron_info_json.is_file():
         raise FileNotFoundError(f"Instance segmentation did not write {neuron_info_json}")
 
-    # Always rerun counting, so a changed --min-area, --max-area, --skip, --hemi, --atlas or
-    # --voxel-size takes effect. Build the argument list first, then parse it below
+    # Always rerun counting, so a changed --min-area, --max-area, --skip, --hemi, --atlas,
+    # --voxel-size or --sort-by takes effect. Build the argument list first, then parse it below
     count_argv = [
         "-l", str(label_tiff_dir),          # native-space atlas label slices
         "--neuron-info-dict", str(neuron_info_json),
@@ -247,6 +258,7 @@ def main(args):
         "-o", str(counts_dir),              # CSV goes here
         "-c", str(cpu_load),
         "-a", args.atlas,                   # allen or waxholm
+        "--sort-by", args.sort_by,          # row order of the CSV
     ]
     # --voxel-size takes 3 values, so only add it when it was given
     if args.voxel_size is not None:
