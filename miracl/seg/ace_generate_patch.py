@@ -133,6 +133,12 @@ def generate_patch_main(input_folder, output_folder):
                 raise ValueError(
                     f"{file}: expected a single-channel 2D slice, got shape {img.shape}"
                 )
+            # 1-bit masks come in as bool: tifffile can't compress 1-bit patches ("cannot
+            # compress bilevel image") and Otsu warns on bool. 0/255 uint8 gives the same cells,
+            # since instance segmentation counts any non-zero voxel; other dtypes (e.g. ACE's
+            # raw intensities) are left as they are
+            if img.dtype == np.bool_:
+                img = img.astype(np.uint8) * 255
 
             # create a brain mask for the img. Otsu fails on a slice that is all one value
             # (e.g. a blank slice of a binary segmentation), so those get an empty mask
