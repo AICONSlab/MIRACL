@@ -66,6 +66,10 @@ def parsefn():
     #                                       above 0 it reads percentage_brain_patch.json
     #   --properties              area centroid bbox label  measurements saved per cell (always included)
     #   --no-stack                off       skip stacking; then no neuron_info_final.json is written
+    #   --voxel-size X Y Z        off       so each cell's shape (elongation, surface area,
+    #                                       sphericity) is in um (we pass ours); without
+    #                                       it voxels count as cubes. Shape is only measured here, so
+    #                                       an old neuron_info_final.json has none: delete it to redo
     #   -o only gets the cc_slices. The CC patches and neuron_info_final.json go to
     #   <-i folder>/cc_patches/, so they follow the patch folder, not -o. In this workflow:
     #     - binary slices: we cut them into patches inside --output_dir and pass that as -i,
@@ -236,7 +240,10 @@ def main(args):
             "-o", str(cc_slices_dir),   # labelled cell slices
             "-c", str(cpu_load),        # fraction of all the node's cores; this uses the Slurm allocation
             "-g", args.glob_pattern,    # which files in -i hold the cells
-        ])
+        ] + (
+            # so cell shape (elongation) is measured in um
+            ["--voxel-size"] + [str(v) for v in args.voxel_size] if args.voxel_size else []
+        ))
         miracl_instance_segmentation_interface.main(args=instance_args)
     else:
         print(f"Found {neuron_info_json}; skipping instance segmentation")

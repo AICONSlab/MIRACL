@@ -308,8 +308,15 @@ def save_results(
             Volume=[v["area"] for v in result_dict.values()],
             Centroid=[v["centroid"] for v in result_dict.values()],
             LabelID=[v["label_val"] for v in result_dict.values()],
+            TouchesCubeFace=[bool(v.get("touches_cube_face", False)) for v in result_dict.values()],
         )
     )
+    # Shape: only in cells from an instance segmentation that measured it (else NaN)
+    shape_features = {"elongation": "Elongation", "surface_area": "Surface_area", "sphericity": "Sphericity"}
+    for key, col in shape_features.items():
+        neuron_df[col] = pd.to_numeric(
+            pd.Series([v.get(key) for v in result_dict.values()], dtype=object), errors="coerce"
+        ).values
 
     # summarize by label/region
     count_df = (
@@ -367,6 +374,21 @@ def save_results(
             count_df["Density_per_mm3"] = count_df["Count"] / count_df["Region_Vol_mm3"]
             region_cols += ["Region_Vol_mm3", "Density_per_mm3"]
 
+    # Shape per region, from cells big enough to have a shape (instance segmentation's
+    # MIN_SHAPE_VOXELS) that don't touch a cube face (they may be cut off by it). Only when the
+    # cells have shape values, so cells from older runs give the same CSV as before
+    shape_cols = []
+    present = [col for col in shape_features.values() if neuron_df[col].notna().any()]
+    if present:
+        shaped = neuron_df[neuron_df[present].notna().any(axis=1) & ~neuron_df["TouchesCubeFace"]]
+        grouped = shaped.groupby("LabelID")
+        shape_stats = grouped[present].agg(["mean", "std"])
+        shape_stats.columns = [f"{col}_{stat}" for col, stat in shape_stats.columns]
+        shape_stats["Shape_count"] = grouped.size()
+        count_df = count_df.merge(shape_stats.reset_index(), on="LabelID", how="left")
+        count_df["Shape_count"] = count_df["Shape_count"].fillna(0).astype(int)
+        shape_cols = [f"{col}_{stat}" for col in present for stat in ("mean", "std")] + ["Shape_count"]
+
     # reorder columns
     cols = info_cols + [
         "Volume_min",
@@ -375,7 +397,7 @@ def save_results(
         "Volume_std",
         "Volume_sum",
         "Count",
-    ] + region_cols
+    ] + region_cols + shape_cols
     count_df = count_df[cols]
 
     sort_cols = {"density": "Density_per_mm3", "count": "Count", "id": "LabelID"}
@@ -405,7 +427,14 @@ def save_results(
             "Count": "Cell Count", 
             "Region_Vol_voxels": "Region Volume (vox)", 
             "Region_Vol_mm3": "Region Volume (mm^3)", 
-            "Density_per_mm3": "Cell Density (cells/mm^3)"
+            "Density_per_mm3": "Cell Density (cells/mm^3)",
+            "Elongation_mean": "Elongation Mean",
+            "Elongation_std": "Elongation Std",
+            "Surface_area_mean": "Surface Area Mean (um^2)",
+            "Surface_area_std": "Surface Area Std (um^2)",
+            "Sphericity_mean": "Sphericity Mean",
+            "Sphericity_std": "Sphericity Std",
+            "Shape_count": "Cells Used For Shape",
         }
     )
 

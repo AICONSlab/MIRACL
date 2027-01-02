@@ -98,6 +98,17 @@ class MIRACLInstanceSegParser(argparse.ArgumentParser):
             required=False,
             default=0.95,
         )
+        optional_args.add_argument(
+            "--voxel-size",
+            type=float,
+            nargs=3,
+            metavar=("X", "Y", "Z"),
+            required=False,
+            default=None,
+            help="Voxel size of the patches in um, so cell shape (elongation, surface area, sphericity) "
+            "is measured in um. "
+            "Without it, voxels are treated as cubes (default: %(default)s)",
+        )
         # Parser for help
         optional_args.add_argument(
             "-h", "--help", action="help", help="Show this help message and exit"
